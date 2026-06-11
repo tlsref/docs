@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TLSRef Server-Side TLS guidelines — Modern and Intermediate configuration recommendations for cipher suites, protocol versions, and HSTS policy.">
+  <meta property="og:title" content="Server-Side TLS — TLSRef">
+  <meta property="og:description" content="TLS configuration recommendations for Modern and Intermediate compatibility profiles.">
+  <title>Server-Side TLS — TLSRef</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --brand: #0f766e;
+      --brand-dark: #0d6460;
+      --bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --nav-h: 56px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Brand badge ── */
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .45em;
+      background: var(--brand);
+      color: #fff;
+      font-weight: 600;
+      font-size: 1rem;
+      letter-spacing: .03em;
+      border-radius: 999px;
+      padding: .3em 1em;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 1em;
+      height: 1em;
+      flex-shrink: 0;
+    }
+
+    /* ── Sticky nav ── */
+    .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      height: var(--nav-h);
+    }
+    .nav-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: .4em;
+      font-size: .9rem;
+      color: var(--muted);
+      flex: 1;
+      min-width: 0;
+    }
+    .breadcrumb a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .breadcrumb a:hover { color: var(--brand); }
+    .breadcrumb-sep { color: var(--border); }
+    .breadcrumb-current {
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ── Page layout ── */
+    .page-layout {
+      flex: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+      padding: 2rem 1.5rem;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 3rem;
+      align-items: start;
+    }
+
+    /* ── Sidebar TOC ── */
+    .sidebar {
+      position: sticky;
+      top: calc(var(--nav-h) + 1.5rem);
+      max-height: calc(100vh - var(--nav-h) - 3rem);
+      overflow-y: auto;
+    }
+    .toc-title {
+      font-size: .75rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .75rem;
+    }
+    .toc-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .toc-list li a {
+      display: block;
+      font-size: .85rem;
+      color: var(--muted);
+      text-decoration: none;
+      padding: .3rem .5rem;
+      border-left: 2px solid var(--border);
+      line-height: 1.4;
+      transition: color .1s, border-color .1s;
+    }
+    .toc-list li a:hover {
+      color: var(--brand);
+      border-left-color: var(--brand);
+    }
+    .toc-list li.toc-h3 a {
+      padding-left: 1.25rem;
+      font-size: .8rem;
+    }
+
+    /* ── Main content ── */
+    .content {
+      min-width: 0;
+    }
+    .content h1 {
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      line-height: 1.2;
+    }
+    .content h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      padding-bottom: .5rem;
+      border-bottom: 1px solid var(--border);
+      line-height: 1.3;
+    }
+    .content h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-top: 1.75rem;
+      margin-bottom: .75rem;
+      line-height: 1.3;
+    }
+    .content p {
+      font-size: 1rem;
+      line-height: 1.7;
+      max-width: 72ch;
+      margin-bottom: 1rem;
+      color: var(--text);
+    }
+    .content ul, .content ol {
+      padding-left: 1.5rem;
+      margin-bottom: 1rem;
+      max-width: 72ch;
+    }
+    .content li {
+      font-size: 1rem;
+      line-height: 1.7;
+      margin-bottom: .35rem;
+    }
+    .content li > ul {
+      margin-top: .3rem;
+      margin-bottom: .3rem;
+    }
+    .content a {
+      color: var(--brand);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .content a:hover { color: var(--brand-dark); }
+    .content tt, .content code {
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      font-size: .875em;
+      background: #f1f5f9;
+      padding: .1em .35em;
+      border-radius: 3px;
+    }
+
+    /* ── Intro table (TOC + intro text) ── */
+    .intro-grid {
+      display: grid;
+      grid-template-columns: minmax(200px, auto) 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+      align-items: start;
+    }
+    @media (max-width: 680px) {
+      .intro-grid { grid-template-columns: 1fr; }
+    }
+    .intro-text {
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--text);
+    }
+    .intro-text a {
+      color: var(--brand);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* ── Compatibility table ── */
+    .compat-table-wrap {
+      overflow-x: auto;
+      margin: 1.5rem 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .compat-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .8rem;
+    }
+    .compat-table th {
+      background: var(--brand);
+      color: #fff;
+      font-weight: 600;
+      padding: .5rem .6rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .compat-table th:first-child {
+      text-align: left;
+      border-radius: 0;
+    }
+    .compat-table td {
+      padding: .45rem .6rem;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      white-space: nowrap;
+    }
+    .compat-table td:first-child {
+      text-align: left;
+      font-weight: 600;
+    }
+    .compat-table tr:last-child td { border-bottom: none; }
+    .compat-table tr:nth-child(even) td { background: #f8fafc; }
+    .label-modern {
+      color: #166534;
+      background: #dcfce7;
+      padding: .15em .55em;
+      border-radius: 999px;
+      font-size: .85em;
+      font-weight: 700;
+    }
+    .label-intermediate {
+      color: #92400e;
+      background: #fef3c7;
+      padding: .15em .55em;
+      border-radius: 999px;
+      font-size: .85em;
+      font-weight: 700;
+    }
+
+    /* ── Code blocks ── */
+    .content pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: 'IBM Plex Mono', 'Courier New', monospace;
+      font-size: .8rem;
+      line-height: 1.6;
+      padding: 1.25rem 1.5rem;
+      border-radius: 8px;
+      overflow-x: auto;
+      margin: 1rem 0 1.25rem;
+      max-width: 100%;
+    }
+
+    /* ── Version history table ── */
+    .version-table-wrap {
+      overflow-x: auto;
+      margin: 1rem 0;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .version-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+    .version-table th {
+      background: var(--brand);
+      color: #fff;
+      font-weight: 600;
+      padding: .5rem .85rem;
+      text-align: left;
+    }
+    .version-table td {
+      padding: .4rem .85rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .version-table td:first-child {
+      text-align: center;
+      font-weight: 600;
+      width: 80px;
+      white-space: nowrap;
+    }
+    .version-table td:nth-child(2) {
+      text-align: center;
+      width: 130px;
+      white-space: nowrap;
+    }
+    .version-table tr:last-child td { border-bottom: none; }
+    .version-table tr:nth-child(even) td { background: #f8fafc; }
+    .status-ready {
+      color: #166534;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* ── Footer ── */
+    footer {
+      background: #0f172a;
+      color: #94a3b8;
+      font-size: .875rem;
+    }
+    .footer-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2rem;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .footer-brand {
+      display: flex;
+      flex-direction: column;
+      gap: .75rem;
+    }
+    .footer-tagline {
+      max-width: 28ch;
+      line-height: 1.5;
+    }
+    footer a {
+      color: #94a3b8;
+      text-decoration: none;
+    }
+    footer a:hover { color: #fff; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+    .footer-links ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 800px) {
+      .page-layout {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        display: none;
+      }
+    }
+    @media (max-width: 480px) {
+      .footer-inner { flex-direction: column; }
+    }
+
+    /* ── Section colors ── */
+    .modern-heading { color: #166534; }
+    .intermediate-heading { color: orange; }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky nav -->
+  <nav class="top-nav">
+    <div class="nav-inner">
+      <a href="./index.html" class="brand-badge">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" class="brand-icon" aria-hidden="true" fill="none">
+          <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+            <line x1="10" y1="4"  x2="28" y2="6"/>
+            <line x1="28" y1="6"  x2="22" y2="28"/>
+            <line x1="22" y1="28" x2="4"  y2="26"/>
+            <line x1="4"  y1="26" x2="10" y2="4"/>
+            <line x1="10" y1="4"  x2="22" y2="28"/>
+            <line x1="28" y1="6"  x2="4"  y2="26"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="10" cy="4"  r="2.5"/>
+            <circle cx="28" cy="6"  r="2.5"/>
+            <circle cx="22" cy="28" r="2.5"/>
+            <circle cx="4"  cy="26" r="2.5"/>
+          </g>
+        </svg>
+        TLSRef
+      </a>
+      <div class="breadcrumb">
+        <a href="./index.html">Docs</a>
+        <span class="breadcrumb-sep">/</span>
+        <span class="breadcrumb-current">Server-Side TLS</span>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-layout">
+
+    <!-- Sidebar TOC -->
+    <aside class="sidebar" aria-label="Table of contents">
+      <div class="toc-title">On this page</div>
+      <ul class="toc-list">
+        <li><a href="#recommended-configurations">Recommended configurations</a></li>
+        <li class="toc-h3"><a href="#modern-compatibility">Modern compatibility</a></li>
+        <li class="toc-h3"><a href="#intermediate-compatibility">Intermediate compatibility</a></li>
+        <li><a href="#json-version">JSON version of the recommendations</a></li>
+        <li><a href="#version-history">Version History</a></li>
+      </ul>
+    </aside>
+
+    <!-- Main content -->
+    <main class="content">
+      <h1>Server-Side TLS</h1>
+
+      <div class="intro-grid">
+        <div><!-- placeholder for layout --></div>
+        <div class="intro-text">
+          <p>The goal of this document is to help operational teams with the configuration of TLS. All deployments should follow the recommendations below.</p>
+          <p>TLSRef maintains this document as a reference guide for navigating the TLS landscape, as well as a <a href="https://configurator.tlsref.org/">TLS Configurator</a> to assist system administrators.</p>
+          <p>Updates to this page should be submitted to the <a href="https://github.com/tlsref/docs">tlsref/docs repository</a> on GitHub. Issues related to the <a href="https://configurator.tlsref.org/">TLS Configurator</a> are maintained in their own <a href="https://github.com/tlsref/configurator">GitHub repository</a>.</p>
+        </div>
+      </div>
+
+      <h2 id="recommended-configurations">Recommended configurations</h2>
+
+      <p>
+        <a href="https://configurator.tlsref.org/">TLSRef TLS Configurator</a> — generate a secure, copy-paste TLS configuration for your server software.
+      </p>
+
+      <p>TLSRef maintains two recommended configurations for servers using TLS. Pick the correct configuration depending on your audience:</p>
+
+      <ul>
+        <li><span class="label-modern">Modern</span>: Modern clients that support TLS 1.3, with no need for backwards compatibility</li>
+        <li><span class="label-intermediate">Intermediate</span>: Recommended configuration for a general-purpose server</li>
+      </ul>
+
+      <div class="compat-table-wrap">
+        <table class="compat-table">
+          <thead>
+            <tr>
+              <th>Configuration</th>
+              <th>Firefox</th>
+              <th>Android</th>
+              <th>Chrome</th>
+              <th>Edge</th>
+              <th title="Internet Explorer">IE</th>
+              <th>Java</th>
+              <th>OpenSSL</th>
+              <th>Opera</th>
+              <th>Safari</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="label-modern">Modern</span></td>
+              <td>63</td>
+              <td>10.0</td>
+              <td>70</td>
+              <td>75</td>
+              <td>--</td>
+              <td>11</td>
+              <td>1.1.1</td>
+              <td>57</td>
+              <td>12.1</td>
+            </tr>
+            <tr>
+              <td><span class="label-intermediate">Intermediate</span></td>
+              <td>31.3.0</td>
+              <td>4.4.2</td>
+              <td>49</td>
+              <td>15 (Win10)</td>
+              <td>11 (Win10)</td>
+              <td>8u161</td>
+              <td>1.0.1l</td>
+              <td>20</td>
+              <td>9</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>OpenSSL will ignore cipher suites it doesn't understand, so always use the full set of cipher suites below in their recommended order.</p>
+
+      <p>Different libraries support different cipher suites and refer to them by different names. TLSRef maintains a list of <a href="./cipher-suites.html">all known cipher suites</a> and their corresponding names.</p>
+
+      <h3 id="modern-compatibility"><span class="modern-heading">Modern</span> compatibility</h3>
+
+      <p>For services with clients that support TLS 1.3 and don't need backward compatibility, the <span class="label-modern">Modern</span> configuration provides an extremely high level of security.</p>
+
+      <ul>
+        <li>Cipher suites (TLS 1.3): <strong>TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256</strong></li>
+        <li>Cipher suites (TLS 1.2): (none)</li>
+        <li>Protocols: <strong>TLS 1.3</strong></li>
+        <li>Certificate type: <strong>ECDSA (P-256)</strong></li>
+        <li>TLS curves: <strong>X25519MLKEM768, X25519, prime256v1, secp384r1</strong></li>
+        <li>HSTS: <strong>max-age=63072000</strong> (two years)</li>
+        <li>Certificate lifespan: <strong>90 days</strong></li>
+        <li>Cipher preference: <strong>client chooses</strong></li>
+      </ul>
+
+<pre>0x13,0x01  -  TLS_AES_128_GCM_SHA256        TLSv1.3  Kx=any  Au=any  Enc=AESGCM(128)             Mac=AEAD
+0x13,0x02  -  TLS_AES_256_GCM_SHA384        TLSv1.3  Kx=any  Au=any  Enc=AESGCM(256)             Mac=AEAD
+0x13,0x03  -  TLS_CHACHA20_POLY1305_SHA256  TLSv1.3  Kx=any  Au=any  Enc=CHACHA20/POLY1305(256)  Mac=AEAD</pre>
+
+      <ul>
+        <li>Rationale:
+          <ul>
+            <li>All cipher suites are <a href="https://en.wikipedia.org/wiki/Forward_secrecy">forward secret</a> and <a href="https://en.wikipedia.org/wiki/Authenticated_encryption">authenticated</a></li>
+            <li>The cipher suites are all strong and so we allow the client to choose, as they will know best if they have support for hardware-accelerated AES</li>
+            <li>We recommend ECDSA certificates using P-256, as P-384 provides negligible improvements to security and Ed25519 is not yet widely supported</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h3 id="intermediate-compatibility"><span class="intermediate-heading">Intermediate</span> compatibility (recommended)</h3>
+
+      <p>For services that don't need compatibility with legacy clients such as Windows XP or old versions of OpenSSL. This is the recommended configuration for the vast majority of services, as it is highly secure and compatible with nearly every client released in the last five (or more) years.</p>
+
+      <ul>
+        <li>Cipher suites (TLS 1.3): <strong>TLS_AES_128_GCM_SHA256:TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256</strong></li>
+        <li>Cipher suites (TLS 1.2): <strong>ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305</strong></li>
+        <li>Protocols: <strong>TLS 1.2, TLS 1.3</strong></li>
+        <li>TLS curves: <strong>X25519MLKEM768, X25519, prime256v1, secp384r1</strong></li>
+        <li>Certificate type: <strong>ECDSA (P-256)</strong> (recommended), or <strong>RSA (2048 bits)</strong></li>
+        <li>DH parameter size: <strong>2048</strong> (ffdhe2048, <a href="https://tools.ietf.org/html/rfc7919#appendix-A.1">RFC 7919</a>)</li>
+        <li>HSTS: <strong>max-age=63072000</strong> (two years)</li>
+        <li>Certificate lifespan: <strong>90 days</strong> (recommended) to <strong>366 days</strong></li>
+        <li>Cipher preference: <strong>client chooses</strong></li>
+      </ul>
+
+<pre>0x13,0x01  -  TLS_AES_128_GCM_SHA256         TLSv1.3  Kx=any   Au=any    Enc=AESGCM(128)             Mac=AEAD
+0x13,0x02  -  TLS_AES_256_GCM_SHA384         TLSv1.3  Kx=any   Au=any    Enc=AESGCM(256)             Mac=AEAD
+0x13,0x03  -  TLS_CHACHA20_POLY1305_SHA256   TLSv1.3  Kx=any   Au=any    Enc=CHACHA20/POLY1305(256)  Mac=AEAD
+0xC0,0x2B  -  ECDHE-ECDSA-AES128-GCM-SHA256  TLSv1.2  Kx=ECDH  Au=ECDSA  Enc=AESGCM(128)             Mac=AEAD
+0xC0,0x2F  -  ECDHE-RSA-AES128-GCM-SHA256    TLSv1.2  Kx=ECDH  Au=RSA    Enc=AESGCM(128)             Mac=AEAD
+0xC0,0x2C  -  ECDHE-ECDSA-AES256-GCM-SHA384  TLSv1.2  Kx=ECDH  Au=ECDSA  Enc=AESGCM(256)             Mac=AEAD
+0xC0,0x30  -  ECDHE-RSA-AES256-GCM-SHA384    TLSv1.2  Kx=ECDH  Au=RSA    Enc=AESGCM(256)             Mac=AEAD
+0xCC,0xA9  -  ECDHE-ECDSA-CHACHA20-POLY1305  TLSv1.2  Kx=ECDH  Au=ECDSA  Enc=CHACHA20/POLY1305(256)  Mac=AEAD
+0xCC,0xA8  -  ECDHE-RSA-CHACHA20-POLY1305    TLSv1.2  Kx=ECDH  Au=RSA    Enc=CHACHA20/POLY1305(256)  Mac=AEAD</pre>
+
+      <ul>
+        <li>Rationale:
+          <ul>
+            <li>All cipher suites are <a href="https://en.wikipedia.org/wiki/Forward_secrecy">forward secret</a> and <a href="https://en.wikipedia.org/wiki/Authenticated_encryption">authenticated</a></li>
+            <li>TLS 1.2 is the minimum supported protocol, as recommended by <a href="https://tools.ietf.org/html/rfc7525#section-3.1.1">RFC 7525</a>, PCI DSS, and others</li>
+            <li>ECDSA certificates are recommended over RSA certificates, as they allow the use of ECDHE with Windows 7 clients using Internet Explorer 11, as well as allow connections from IE11 on Windows Server 2008 R2</li>
+            <li>The cipher suites are all strong and so we allow the client to choose, as they will know best if they have support for hardware-accelerated AES</li>
+            <li>Windows XP (including all embedded versions) are no longer supported by Microsoft, eliminating the need for many older protocols and ciphers</li>
+            <li>DHE-RSA-* ciphers DHE-RSA-AES128-GCM-SHA256, DHE-RSA-AES256-GCM-SHA384, and DHE-RSA-CHACHA20-POLY1305 are excluded due to being more computationally expensive than ECDHE, and being more vulnerable to resource exhaustion attacks such as the D(HE)at attack (CVE-2002-20001). DHE-RSA-* ciphers were previously included to support limitations of IE11 on Windows 7.</li>
+            <li>Administrators needing to provide access to <a href="https://www.ssllabs.com/ssltest/viewClient.html?name=IE&amp;version=11&amp;platform=Win%207&amp;key=36">IE 11 on Windows Server 2008 R2</a> and who are unable to switch to or add ECDSA certificates can add <code>TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA</code></li>
+            <li>While the goal is to support a broad range of clients, we reasonably disable a number of ciphers that have little support (such as ARIA, Camellia, 3DES, and SEED)</li>
+            <li>Admins may consider amending this cipher list with <a href="https://github.com/mozilla/server-side-tls/issues/279">AES-CCM ciphers</a> with full 16-byte tag for embedded systems with low-power ICs lacking crypto acceleration</li>
+            <li>90 days is the recommended maximum certificate lifespan, to encourage certificate issuance automation</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2 id="json-version">JSON version of the recommendations</h2>
+
+      <p>TLSRef also maintains <a href="https://data.tlsref.org/guidelines/6.0.json">these recommendations</a> in JSON format, for automated system configuration. This location is versioned and permanent, and can be referenced in scripts and tools. The file will not change, to avoid breaking tools when we update the recommendations.</p>
+
+      <p>We also maintain a <a href="https://data.tlsref.org/guidelines/latest.json">rolling version</a> of these recommendations, with the caveat that they may change <strong>without warning</strong> and <strong>without providing backwards compatibility</strong>. As it may break things if you use it to automatically configure your servers without review, we recommend you use the <a href="https://data.tlsref.org/guidelines/6.0.json">version-specific file</a> instead.</p>
+
+      <h2 id="version-history">Version History</h2>
+
+      <div class="version-table-wrap">
+        <table class="version-table">
+          <thead>
+            <tr>
+              <th>Version</th>
+              <th>Editor</th>
+              <th>Changes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>6.0</td>
+              <td>Glenn Strauss</td>
+              <td>Remove Old configuration</td>
+            </tr>
+            <tr>
+              <td>5.8</td>
+              <td>Glenn Strauss</td>
+              <td>Remove kDHE ciphers from Intermediate and Old<br>Change Old dhParamSize from 1024 to 2048<br>Change Old to use ffdhe2048 instead of locally generated dhparams<br>Prepend X25519MLKEM768 PQC hybrid KEM to recommended groups</td>
+            </tr>
+            <tr>
+              <td>5.7</td>
+              <td>Gene Wood</td>
+              <td>Add DHE-RSA-CHACHA20-POLY1305 cipher to the Intermediate configuration</td>
+            </tr>
+            <tr>
+              <td>5.6</td>
+              <td>April King</td>
+              <td>Fixed incorrect cipher ordering for the Intermediate configuration</td>
+            </tr>
+            <tr>
+              <td>5.5</td>
+              <td>April King</td>
+              <td>Update certificate lifespan to reflect browser policy changes</td>
+            </tr>
+            <tr>
+              <td>5.3</td>
+              <td>April King</td>
+              <td>Bump links to point to 5.3 guidelines, since it fixes a small JSON error</td>
+            </tr>
+            <tr>
+              <td>5.0.1</td>
+              <td>April King</td>
+              <td>Add note about IE 11 on Windows Server 2008 R2</td>
+            </tr>
+            <tr>
+              <td>5.0</td>
+              <td>April King</td>
+              <td>Server Side TLS 5.0</td>
+            </tr>
+            <tr>
+              <td>4.2</td>
+              <td>April King</td>
+              <td>Updated cipher suite table</td>
+            </tr>
+            <tr>
+              <td>4.1</td>
+              <td>Julien Vehent</td>
+              <td>Clarify Logjam notes, Clarify risk of TLS Tickets</td>
+            </tr>
+            <tr>
+              <td>4</td>
+              <td>Julien Vehent</td>
+              <td>Recommend ECDSA in modern level, remove DSS ciphers, publish configurations as JSON</td>
+            </tr>
+            <tr>
+              <td>3.8</td>
+              <td>Julien Vehent</td>
+              <td>redo cipher names chart (April King), move version chart (April King), update Intermediate cipher suite (ulfr)</td>
+            </tr>
+            <tr>
+              <td>3.7</td>
+              <td>Julien Vehent</td>
+              <td>cleanup version table (April King), add F5 conf samples (warburtron), add notes about DHE (rgacogne)</td>
+            </tr>
+            <tr>
+              <td>3.6</td>
+              <td>Julien Vehent</td>
+              <td>bump intermediate DHE to 2048, add note about java compatibility</td>
+            </tr>
+            <tr>
+              <td>3.5</td>
+              <td>alm</td>
+              <td>comment on weakdh vulnerability</td>
+            </tr>
+            <tr>
+              <td>3.4</td>
+              <td>Julien Vehent</td>
+              <td>added note about session resumption, HSTS, and HPKP</td>
+            </tr>
+            <tr>
+              <td>3.3</td>
+              <td>Julien Vehent</td>
+              <td>fix SHA256 prio, add POODLE details, update various templates</td>
+            </tr>
+            <tr>
+              <td>3.2</td>
+              <td>Julien Vehent</td>
+              <td>Added intermediate compatibility mode, renamed other modes</td>
+            </tr>
+            <tr>
+              <td>3.1</td>
+              <td>Julien Vehent</td>
+              <td>Added non-backward compatible ciphersuite</td>
+            </tr>
+            <tr>
+              <td>3</td>
+              <td>Julien Vehent</td>
+              <td>Remove RC4 for 3DES, fix ordering in openssl 0.9.8 (<a href="https://bugzilla.mozilla.org/show_bug.cgi?id=1024430">1024430</a>), various minor updates</td>
+            </tr>
+            <tr>
+              <td>2.5.1</td>
+              <td>Julien Vehent</td>
+              <td>Revisit ELB capabilities</td>
+            </tr>
+            <tr>
+              <td>2.5</td>
+              <td>Julien Vehent</td>
+              <td>Update ZLB information for OCSP Stapling and ciphersuite</td>
+            </tr>
+            <tr>
+              <td>2.4</td>
+              <td>Julien Vehent</td>
+              <td>Moved a couple of aes128 above aes256 in the ciphersuite</td>
+            </tr>
+            <tr>
+              <td>2.3</td>
+              <td>Julien Vehent</td>
+              <td>Precisions on IE 7/8 AES support (thanks to Dobin Rutishauser)</td>
+            </tr>
+            <tr>
+              <td>2.2</td>
+              <td>Julien Vehent</td>
+              <td>Added IANA/OpenSSL/GnuTLS correspondence table and conversion tool</td>
+            </tr>
+            <tr>
+              <td>2.1</td>
+              <td>Julien Vehent</td>
+              <td>RC4 vs 3DES discussion. r=joes r=tinfoil</td>
+            </tr>
+            <tr>
+              <td>2.0</td>
+              <td>Julien Vehent, kang</td>
+              <td>Public release.</td>
+            </tr>
+            <tr>
+              <td>1.5</td>
+              <td>Julien Vehent, kang</td>
+              <td>added details for PFS DHE handshake, added nginx configuration details; added Apache recommended conf</td>
+            </tr>
+            <tr>
+              <td>1.4</td>
+              <td>Julien Vehent</td>
+              <td>revised ciphersuite. Prefer AES before RC4. Prefer 128 before 256. Prefer DHE before non-DHE.</td>
+            </tr>
+            <tr>
+              <td>1.3</td>
+              <td>Julien Vehent</td>
+              <td>added netscaler example conf</td>
+            </tr>
+            <tr>
+              <td>1.2</td>
+              <td>Julien Vehent</td>
+              <td>ciphersuite update, bump DHE-AESGCM above ECDH-RC4</td>
+            </tr>
+            <tr>
+              <td>1.1</td>
+              <td>Julien Vehent, kang</td>
+              <td>integrated review comments from Infra; SPDY information</td>
+            </tr>
+            <tr>
+              <td>1.0</td>
+              <td>Julien Vehent</td>
+              <td>creation</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+    </main>
+  </div>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <div class="brand-badge" style="background:#1e293b; border: 1px solid #334155;">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" class="brand-icon" aria-hidden="true" fill="none">
+            <g stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <line x1="10" y1="4"  x2="28" y2="6"/>
+              <line x1="28" y1="6"  x2="22" y2="28"/>
+              <line x1="22" y1="28" x2="4"  y2="26"/>
+              <line x1="4"  y1="26" x2="10" y2="4"/>
+              <line x1="10" y1="4"  x2="22" y2="28"/>
+              <line x1="28" y1="6"  x2="4"  y2="26"/>
+            </g>
+            <g fill="currentColor">
+              <circle cx="10" cy="4"  r="2.5"/>
+              <circle cx="28" cy="6"  r="2.5"/>
+              <circle cx="22" cy="28" r="2.5"/>
+              <circle cx="4"  cy="26" r="2.5"/>
+            </g>
+          </svg>
+          TLSRef
+        </div>
+        <p class="footer-tagline">TLS configuration references and tools for secure deployments.</p>
+      </div>
+      <div class="footer-links">
+        <ul>
+          <li><a href="./index.html">Documentation Home</a></li>
+          <li><a href="./server-side-tls.html">Server-Side TLS</a></li>
+          <li><a href="./cipher-suites.html">Cipher Suites</a></li>
+        </ul>
+        <ul>
+          <li><a href="https://configurator.tlsref.org/">TLS Configurator</a></li>
+          <li><a href="https://data.tlsref.org/">Machine-Readable Data</a></li>
+          <li><a href="https://github.com/tlsref">TLSRef on GitHub</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>
